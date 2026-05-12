@@ -1,0 +1,72 @@
+# AI Local Workflow - Infrastructure Services
+# Crawl4AI: AI-friendly web crawler
+# SearXNG: Privacy-respecting metasearch engine
+
+services:
+  # ── Crawl4AI ──────────────────────────────────────────────────────────────
+  crawl4ai:
+    image: unclecode/crawl4ai:latest
+    container_name: crawl4ai
+    ports:
+      - "8000:11235"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - MAXConcurrency=5
+      - RequestTimeout=30
+      - API_HOST=0.0.0.0
+      - API_PORT=11235
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - crawl4ai_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11235/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  # ── SearXNG ───────────────────────────────────────────────────────────────
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    ports:
+      - "8888:8080"
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8888/
+      - SEARXNG_SECRET_KEY=${SEARXNG_SECRET:-dev-secret-change-in-production}
+      - SEARXNG_UI_DEFAULT_LANG=en
+      - SEARXNG_SETTINGS_OVERRIDE_YAML=/etc/searxng/settings.yml
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+      - searxng_data:/etc/searxng
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # ── Redis ─────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  crawl4ai_data:
+  searxng_data:
+  redis_data:
